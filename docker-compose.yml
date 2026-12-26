@@ -11,6 +11,12 @@ services:
       - SIGNUPS_ALLOWED=${SIGNUPS_ALLOWED:-false}
       - SHOW_PASSWORD_HINT=false
       - PUSH_ENABLED=${PUSH_ENABLED:-false}
+      # Passed through only when set in .env. The relay URIs default to the
+      # US servers; set them only for an installation id/key issued for the EU.
+      - PUSH_INSTALLATION_ID
+      - PUSH_INSTALLATION_KEY
+      - PUSH_RELAY_URI
+      - PUSH_IDENTITY_URI
       - IP_HEADER=X-Real-IP
       - ROCKET_ADDRESS=0.0.0.0
       - ROCKET_PORT=80

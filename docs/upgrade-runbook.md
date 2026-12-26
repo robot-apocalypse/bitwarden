@@ -189,6 +189,42 @@ and the Caddy certificates), or rebuild with Terraform and restore the newest
 S3 archive into a fresh deploy. Then point the Elastic IP at the new
 instance.
 
+## Push notifications
+
+Mobile push (needed for "Log in with device" alerts on the phone) goes
+through Bitwarden's relay. The server needs an installation id and key from
+https://bitwarden.com/host, set in `.env` (never in the repo):
+
+```
+PUSH_ENABLED=true
+PUSH_INSTALLATION_ID=...
+PUSH_INSTALLATION_KEY=...
+# only for an id/key issued for the EU region:
+# PUSH_RELAY_URI=https://api.bitwarden.eu
+# PUSH_IDENTITY_URI=https://identity.bitwarden.eu
+```
+
+`docker-compose.yml` passes these through only when they are set, so a US
+key needs no URIs. After changing them, recreate vaultwarden alone:
+`sudo docker compose up -d vaultwarden`. Then, on each phone, log out of the
+Bitwarden app and back in so the device registers with the relay. Push
+works only with the Play Store / App Store apps, not F-Droid.
+
+Checks:
+- The container sees the settings (prints set/not set, never values):
+  `docker exec vaultwarden sh -c 'for v in PUSH_ENABLED PUSH_INSTALLATION_ID PUSH_INSTALLATION_KEY; do eval x=\${$v}; [ -n "$x" ] && echo "$v set" || echo "$v not set"; done'`
+- The host reaches the relay: `curl -s -o /dev/null -w '%{http_code}\n' https://identity.bitwarden.com/.well-known/openid-configuration` (200).
+- WebSockets pass through caddy: an upgrade request to
+  `/notifications/anonymous-hub` returns 101. Caddy needs no extra config.
+- Test with the phone on mobile data: web vault, "Log in with device", the
+  phone alerts, approve. If the server logs the push as sent but the phone
+  shows nothing, the problem is on the phone side (notification permission,
+  battery restrictions); pending requests still appear in the app under
+  Settings, Account security, Pending login requests.
+
+Undo: set `PUSH_ENABLED=false` (or restore `.env.bak-*`) and recreate
+vaultwarden. Enabling push changes no schema, so no restore is needed.
+
 ## OS updates and reboots
 
 `unattended-upgrades` installs the security pocket daily and reboots at
@@ -225,3 +261,7 @@ sudo unattended-upgrade --dry-run -d 2>&1 | grep 'Allowed origins are'   # must 
   Other changes: the admin token was hashed, HSTS and a CAA record were added,
   log rotation was set up, the restore was tested, and these alerts were
   added.
+- **2026-12-26** -- Updated to 1.38.0 by hand (the Dec 20 timer run came
+  before the release). Push settings are now passed through to the
+  container; they had been in `.env` since April but compose never passed
+  them, so push was never active.
